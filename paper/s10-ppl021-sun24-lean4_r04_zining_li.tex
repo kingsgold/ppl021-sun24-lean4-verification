@@ -1,0 +1,384 @@
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdfauthor={Zining Li},pdftitle={Pure-Init Lean 4.36.0 Verification up to 2\textasciicircum 23, All-Height Kernel Classification, and Obstruction Theorems for Sun's 24-Conjecture}}
+\setlength{\emergencystretch}{3em}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\title{Pure-Init Lean 4.36.0 Verification up to $2^{23}$, All-Height Kernel Classification, and Obstruction Theorems for Sun's 24-Conjecture}
+\author{Zining Li\\Independent Researcher}
+\date{December 31, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Zhi-Wei Sun's 24-conjecture asserts that every natural number $n$ equals $x^2+y^2+z^2+w^2$ for nonnegative integers $x,y,z,w$ such that both $x$ and $x+24y$ are perfect squares. We present a pure-\texttt{Init} Lean 4.36.0 formalization of 14 modules and 189 explicit theorems (173 core and 16 finite-table obstruction declarations), with zero Mathlib dependencies, zero \texttt{sorry}, and zero \texttt{native\_decide}. The Lean kernel proves the conjecture for every $0 \le n \le 2^{23}$ ($8{,}388{,}608$) and classifies all $7{,}864{,}320$ primitive cores $m \le 2^{23}$ ($16 \nmid m$) at arbitrary tower height $n = 16^k m$. At height $k=0$, exactly 33 primitive cores lack a positive-parameter representation ($P$) and 54 lack a modulo-3 guarded representation ($G$). At every positive height $k \ge 1$, exactly 7 cores fail $P$ and force $y=0$ in every original-conjecture witness, while 29 cores fail $G$ (the 7 $P$-exceptions plus 22 cores that admit $y>0$ with $3 \mid z$ and $3 \mid w$). All 29 persistent cores carry valid original-conjecture witnesses. We also formalize two structural obstructions: for every residue class modulo 48 and every $K,H \in \mathbb{N}$, there exists $n > \max(K,H)$ in that class satisfying $G$ such that $[n-K,n]$ contains no sum of two squares; and every fixed finite list of positive parameter pairs fails even $P$ along arbitrarily large $G$ inputs in every primitive class modulo 48. The universal Sun 24-conjecture remains open, and our two-square gap theorem asserts existence of arbitrarily large $n$ per residue class rather than a bound for all sufficiently large $n$. Independent Python checks, a $2^{23}$ absolute bitset audit, dual C++17 enumerators through $65{,}536$, a $48 \times 13$ Chinese Remainder Theorem check, single-core \texttt{leanchecker -v} replay, 8 built-in negative controls, and 4 on-disk tamper tests verify the artifact.
+\end{abstract}
+
+\section{Introduction}
+
+Lagrange's four-square theorem states that every natural number is a sum of four integer squares \cite{hardywright2008,grosswald1985}. Sun \cite{sun2017,sun2019} proposed numerous refinements that impose polynomial square conditions on the representing variables. Among them, the 24-conjecture (OEIS A281976 \cite{oeis281976}, ledger entry PPL-021) requires nonnegative integers $x,y,z,w$ such that
+\begin{equation}\label{eq:sun24}
+  n = x^2 + y^2 + z^2 + w^2, \qquad x = p^2, \qquad x + 24y = q^2
+\end{equation}
+for some $p,q \in \mathbb{N}$. Unlike Sun's 1-3-5 conjecture, which Machiavelo, Reis, and Tsopanidis settled completely via quaternion arithmetic and a companion computation \cite{machiavelo2021a,machiavelo2021b}, the universal 24-conjecture remains open. Wu and She \cite{wushe2025} studied related linear restrictions with ternary quadratic forms for integers of bounded 2-adic valuation. More recently, Bo He \cite{he2026} presented an asymptotic analytic proof for all sufficiently large $n$ built on a quartic parametrization, a half-dimensional two-squares sieve in the tradition of Iwaniec and Friedlander--Iwaniec \cite{iwaniec1976,friedlander2010}, Poisson summation, finite-field cancellation, and switching.
+
+This paper pursues formal, elementary, kernel-checked verification in Lean 4 \cite{demoura2021} using only the built-in \texttt{Init} library. We verify no claim from \cite{he2026} and refute no claim from \cite{he2026}; we isolate the algebraic and finite-range facts that a pure-\texttt{Init} proof assistant checks directly. Our contributions fall into four parts:
+
+\begin{enumerate}
+  \item \textbf{Bounded verification to $2^{23}$.} The Lean kernel proves \eqref{eq:sun24} directly for all $0 \le n \le 2^{23} = 8{,}388{,}608$ (\texttt{Sun24.R04.sun23}) through eight sparse 1-MiB-wide bitmask windows reduced in \texttt{Masks.lean}.
+  \item \textbf{Exact all-height kernel classification.} Writing $n = 16^k m$ with $16 \nmid m$, we formalize exact bidirectional equivalences linking the positive-parameter charts ($P,G$) to the positive-$y$ original-conjecture predicates ($B,C$). Across all $7{,}864{,}320$ primitive cores $m \le 2^{23}$, no new exceptions appear beyond $m = 1982$. We prove a coordinate rigidity dichotomy on the 29 persistent $G$-exceptions: 7 force $y=0$ at every height, and the remaining 22 admit $y>0$ only when $3 \mid z$ and $3 \mid w$.
+  \item \textbf{Residue-class two-square gaps preserving $G$.} Using self-contained descent for primes $p \equiv 3 \pmod{4}$ and an integral square-root identity modulo $p^2$, we prove that every residue class modulo 48 (including $0, 16, 32 \pmod{48}$) contains arbitrarily large $G$-inputs $n$ such that $[n-K,n]$ contains no sum of two squares. This complements classical unconditional gap results for sums of two squares \cite{richards1982,dietmann2023} by holding the endpoint inside the guarded quartic image $G$.
+  \item \textbf{Finite-table obstruction.} In \texttt{Obstacle.lean} and \texttt{Escape.lean}, we prove that any finite list of positive parameter pairs $(u,v)$ fails even the unguarded predicate $P$ on arbitrarily large genuine $G$-inputs in every primitive class modulo 48.
+\end{enumerate}
+
+\section{Predicates, Quartic Parametrization, and 16-Descent}
+
+All variables range over $\mathbb{N} = \{0,1,2,\dots\}$. Define the gap and quartic weight functions
+\[
+  g(u,v) = |v - 6u|, \qquad F(u,v) = g(u,v)^4 + (uv)^2.
+\]
+Expanding $(v+6u)^2 = (v-6u)^2 + 24uv$ yields an exact algebraic identity (\texttt{Sun24.param}): setting $x = g(u,v)^2$ and $y = uv$ automatically enforces $x = p^2$ and $x + 24y = q^2$ with $p = g(u,v)$ and $q = v + 6u$.
+
+\begin{definition}\label{def:predicates}
+For $n \in \mathbb{N}$:
+\begin{itemize}
+  \item $\mathrm{Has}(n)$ (class $A$): there exist $x,y,z,w \in \mathbb{N}$ satisfying \eqref{eq:sun24}.
+  \item $P(n)$: there exist $u,v,z,w \in \mathbb{N}$ with $u>0$, $v>0$, and $F(u,v)+z^2+w^2=n$.
+  \item $G(n)$: as in $P(n)$, with the extra tail guard $3 \nmid (z^2+w^2)$.
+  \item $B(n)$: as in $\mathrm{Has}(n)$, with $y>0$.
+  \item $C(n)$: as in $B(n)$, with $3 \nmid (z^2+w^2)$.
+\end{itemize}
+Define $\mathrm{Local}(s)$ to mean $3 \nmid s$ and $s = 2^e(4t+1)$ for some $e,t \in \mathbb{N}$.
+\end{definition}
+
+When $s = z^2 + w^2$ is an actual sum of two squares, every odd value satisfies $s \equiv 1 \pmod 4$, every sum of two odd squares satisfies $s \equiv 2 \pmod 8$, and even sums divide by $4$. Strong induction (\texttt{Sun24.R03.local\_tail}) proves $\mathrm{Local}(z^2+w^2) \iff 3 \nmid (z^2+w^2)$, and \texttt{actual\_G} equates $G(n)$ with the guarded condition appearing in Section~3.1 of \cite{he2026}. Notice that $3 \nmid s$ excludes $s = 0$, whereas $P$ allows $s = 0$.
+
+\begin{theorem}[16-descent and chart saturation]\label{thm:descent}
+For every $n \in \mathbb{N}$:
+\begin{enumerate}
+  \item Every witness of $\mathrm{Has}(16n)$ descends coordinatewise by $4$: if $\mathrm{Rep}(16n,x,y,z,w)$ holds, then $4 \mid x,y,z,w$ and $\mathrm{Rep}(n,x/4,\allowbreak y/4,\allowbreak z/4,\allowbreak w/4)$ (\texttt{Sun24.descend}). Consequently $\mathrm{Has}(16^k m) \iff \mathrm{Has}(m)$ for all $k,m$.
+  \item $(\exists B\,\forall n \ge B,\,\mathrm{Has}(n)) \iff (\forall n,\,\mathrm{Has}(n))$ (\allowbreak\texttt{Sun24.eventual\_\allowbreak iff\_\allowbreak all}).
+  \item $B(16n) \iff B(n)$, $C(16n) \iff C(n)$, $P(16n) \iff B(n)$, and $G(16n) \iff C(n)$ (\allowbreak\texttt{Sun24.R03.linked16}, \texttt{chart16}). Thus for every $k \in \mathbb{N}$,
+  \[
+    P(16^k m) \iff \begin{cases} P(m), & k=0,\\ B(m), & k \ge 1, \end{cases}
+    \quad
+    G(16^k m) \iff \begin{cases} G(m), & k=0,\\ C(m), & k \ge 1. \end{cases}
+  \]
+\end{enumerate}
+\end{theorem}
+
+The key step in part~1 uses $x = p^2$ to rule out four odd squares during the second halving. The key step in part~3 uses the identity $(q-p)(q+p) = 24y$ (\texttt{Sun24.R02.inverse\_pair}): modulo 6, either $q-p$ or $q+p$ is divisible by $6$, giving $(u,v) = ((q \mp p)/6,\, q \pm p)$ with $g(u,v) = 2p$ and $uv = 4y$. Since $y > 0$ implies $uv > 0$, positivity is preserved in both directions, and scaling $(z,w)$ by $4$ preserves $3 \nmid (z^2+w^2)$.
+
+Because of Theorem~\ref{thm:descent}(2), proving \eqref{eq:sun24} for all sufficiently large $n$ already implies the full conjecture for all $n \in \mathbb{N}$ (and reduces to primitive cores $16 \nmid m$ by \texttt{Sun24.R02.reduce\_all}). Module \texttt{Sun24.lean} also formalizes two elementary facts: every representation of $16^k \cdot 8$ forces $x=y=0$ (\texttt{forced\_zero}), and the seven residue pairs $(u,v) \bmod 96$ listed in Section~3.1 of \cite{he2026} cannot satisfy $F(u,v)+s = 192+768k$ for any $\mathrm{Local}(s)$ (\texttt{seven\_obstruction}).
+
+\section{Windowed Kernel Verification up to \texorpdfstring{$2^{23}$}{2\textasciicircum 23}}
+
+Direct kernel reduction of a single $2^{23}$-bit integer exceeds modest address-space limits. \texttt{Windows.lean} partitions $[0, 2^{23})$ into eight disjoint windows $[2^{20} j, 2^{20}(j+1))$ for $0 \le j \le 7$. Write $T_{896}$ for the bitset of tail sums $z^2+w^2$ with $0 \le z,w < 896$ and $3 \nmid z$ (the generator skips $3 \mid z$ and checks $3 \nmid (z^2+w^2)$ at decode time in \texttt{tail}). For each window origin $L = 2^{20}j$ and quartic weight $f = F(u,v)$, define the shifted lane
+\[
+  \mathrm{lane}(L,f) = \begin{cases}
+    T_{896} \ll (f - L), & L \le f < L + 2^{20},\\
+    T_{896} \gg (L - f), & f < L < f + 2 \cdot 896^2,\\
+    0, & \text{otherwise}.
+  \end{cases}
+\]
+Right-shifting when $f < L$ captures every tail straddling the left boundary $L$. The recursive accumulator \texttt{sparse} skips inactive shifts before taking bitwise unions, so skipping can only shrink the covered set and never fabricate a positive witness.
+
+In \texttt{Masks.lean}, eight theorems \texttt{m0}--\texttt{m7} verify by \texttt{decide +kernel} that the bitwise union of the window cover, the precomputed set of multiples of $16$, and (for $j=0$) the 54-element list \texttt{missG} fills all $2^{20}$ bits of window $j$. Table~\ref{tab:windows} lists the exact box bounds $(a,b)$ used for $1 \le u \le a$ and $1 \le v \le b$ in each window.
+
+\begin{table}[ht]
+\centering
+\caption{Window parameters for kernel bitmask proofs \texttt{m0}--\texttt{m7} in \texttt{Masks.lean}. Each window covers $[2^{20}j, 2^{20}(j+1))$ with tail coordinates $0 \le z,w < 896$.}
+\label{tab:windows}
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+Theorem & $j$ & Interval & Max $u$ ($a$) & Max $v$ ($b$) \\
+\midrule
+\texttt{m0} & 0 & $[0,\;1{,}048{,}576)$ & 3 & 50 \\
+\texttt{m1} & 1 & $[1{,}048{,}576,\;2{,}097{,}152)$ & 9 & 92 \\
+\texttt{m2} & 2 & $[2{,}097{,}152,\;3{,}145{,}728)$ & 12 & 115 \\
+\texttt{m3} & 3 & $[3{,}145{,}728,\;4{,}194{,}304)$ & 17 & 148 \\
+\texttt{m4} & 4 & $[4{,}194{,}304,\;5{,}242{,}880)$ & 21 & 174 \\
+\texttt{m5} & 5 & $[5{,}242{,}880,\;6{,}291{,}456)$ & 21 & 176 \\
+\texttt{m6} & 6 & $[6{,}291{,}456,\;7{,}340{,}032)$ & 21 & 179 \\
+\texttt{m7} & 7 & $[7{,}340{,}032,\;8{,}388{,}608)$ & 21 & 180 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On the small domain $m \le 4096$, \texttt{Bounds.lean} proves that any feasible witness satisfies $1 \le u \le 4$, $1 \le v \le 32$ (for $P,G$) and $0 \le p \le 8$, $0 \le q \le 40$ (for $B,C$). Exhaustive necessary-bitmask checks in \texttt{Closed.lean} refute all non-represented predicates on the 54 exceptions in \texttt{missG}, while explicit witnesses prove every valid predicate. Combining \texttt{Closed.lean} with \texttt{m0}--\texttt{m7} and Theorem~\ref{thm:descent} yields the main finite-height classification in \texttt{Range.lean}.
+
+\begin{theorem}[Verified range and all-height classification]\label{thm:range}
+Let $N = 2^{23} = 8{,}388{,}608$.
+\begin{enumerate}
+  \item For every integer $0 \le n \le N$, $\mathrm{Has}(n)$ holds (\texttt{Sun24.R04.sun23}).
+  \item For every primitive core $m \le N$ with $16 \nmid m$ and every $k \in \mathbb{N}$ (\texttt{towers23}):
+  \begin{align*}
+    P(16^k m) &\iff m \notin \begin{cases} \mathrm{missP}, & k=0,\\ \mathrm{missB}, & k \ge 1, \end{cases}\\
+    G(16^k m) &\iff m \notin \begin{cases} \mathrm{missG}, & k=0,\\ \mathrm{missC}, & k \ge 1, \end{cases}
+  \end{align*}
+  and $\mathrm{Has}(16^k m)$ holds unconditionally. The cardinalities are $|\mathrm{missP}| = 33$, $|\mathrm{missG}| = 54$, $|\mathrm{missB}| = 7$, and $|\mathrm{missC}| = 29$, with $\mathrm{missB} \subset \mathrm{missC} \subset \mathrm{missG}$ and $\max(\mathrm{missG}) = 1982$.
+  \item For every $m \in \mathrm{missC}$ and every $k \in \mathbb{N}$ (\texttt{persistent29}, \texttt{rigidity29}):
+  \begin{itemize}
+    \item $\mathrm{Has}(16^k m)$ and $\neg G(16^k m)$ hold;
+    \item $m \in \mathrm{missB} \iff \forall x,y,z,w,\,\mathrm{Rep}(16^k m,x,y,z,w) \to y = 0$ (7 cores, also failing $P(16^k m)$ for all $k$);
+    \item for each of the remaining 22 cores $m \in \mathrm{missC} \setminus \mathrm{missB}$, there exists a representation with $y > 0$ (and $P(16^{k+1} m)$ holds for all $k$), and every representation with $y > 0$ forces $3 \mid z$ and $3 \mid w$.
+  \end{itemize}
+\end{enumerate}
+\end{theorem}
+
+The modulo-3 rigidity in part~3 follows directly from $\neg C(16^k m)$: any representation with $y > 0$ must satisfy $3 \mid (z^2+w^2)$, and modulo~3 the only solution to $z^2+w^2 \equiv 0 \pmod 3$ is $z \equiv w \equiv 0 \pmod 3$. Note that $2^{23}$ itself is divisible by $16$, so \texttt{sun23} handles the right endpoint by stripping factors of $16$ via \texttt{Sun24.R02.strip}. Table~\ref{tab:counts} summarizes the counts, and Table~\ref{tab:exceptions} lists all 29 persistent $G$-exceptions with explicit original-conjecture witnesses verified by \texttt{verify\_all.py}.
+
+\begin{table}[ht]
+\centering
+\caption{Primitive core exception counts ($16 \nmid m$, $m \le 2^{23}$) at height $n = 16^k m$. Out of $7{,}864{,}320$ primitive cores, $7{,}864{,}266$ satisfy $G$ and $7{,}864{,}287$ satisfy $P$ at $k=0$.}
+\label{tab:counts}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Tower height & $P$ fails & $G$ fails & $\mathrm{Has}$ fails \\
+\midrule
+$k = 0$ & 33 & 54 & 0 \\
+Every $k \ge 1$ & 7 & 29 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{All 29 persistent $G$-exceptional primitive cores $m \in \mathrm{missC}$ with explicit $\mathrm{Has}(m)$ witnesses $(x,y,z,w; p,q)$. Column $P_{\ge 1}$ marks whether $P(16^k m)$ holds for all $k \ge 1$ (no for the 7 cores in \texttt{missB}, yes for the other 22 cores, all having $3 \mid z$ and $3 \mid w$). At height $k$, multiply $(x,y,z,w)$ by $4^k$ and $(p,q)$ by $2^k$.}
+\label{tab:exceptions}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}rcr@{\hspace{12pt}}rcr@{}}
+\toprule
+$m$ & $P_{\ge 1}$ & $(x,y,z,w;\,p,q)$ & $m$ & $P_{\ge 1}$ & $(x,y,z,w;\,p,q)$ \\
+\midrule
+1 & no & $(1,0,0,0;\,1,1)$ & 59 & yes & $(1,7,0,3;\,1,13)$ \\
+2 & yes & $(1,1,0,0;\,1,5)$ & 71 & yes & $(1,5,3,6;\,1,11)$ \\
+5 & yes & $(1,2,0,0;\,1,7)$ & 74 & yes & $(1,1,6,6;\,1,5)$ \\
+8 & no & $(0,0,2,2;\,0,0)$ & 83 & yes & $(1,1,0,9;\,1,5)$ \\
+11 & yes & $(1,1,0,3;\,1,5)$ & 113 & yes & $(4,4,0,9;\,2,10)$ \\
+14 & yes & $(1,2,0,3;\,1,7)$ & 344 & no & $(4,0,2,18;\,2,2)$ \\
+17 & no & $(4,0,0,1;\,2,2)$ & 365 & yes & $(16,10,0,3;\,4,16)$ \\
+20 & yes & $(1,1,3,3;\,1,5)$ & 449 & yes & $(4,8,12,15;\,2,14)$ \\
+23 & yes & $(1,2,3,3;\,1,7)$ & 1157 & yes & $(16,10,15,24;\,4,16)$ \\
+24 & no & $(4,0,2,2;\,2,2)$ & 1400 & yes & $(16,10,12,30;\,4,16)$ \\
+26 & yes & $(1,5,0,0;\,1,11)$ & 1619 & yes & $(1,40,3,3;\,1,31)$ \\
+29 & no & $(4,0,2,3;\,2,2)$ & 1688 & yes & $(16,10,6,36;\,4,16)$ \\
+35 & yes & $(1,5,0,3;\,1,11)$ & 1724 & yes & $(25,1,3,33;\,5,7)$ \\
+47 & yes & $(1,1,3,6;\,1,5)$ & 1784 & no & $(36,0,2,22;\,6,6)$ \\
+50 & yes & $(1,7,0,0;\,1,13)$ & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The full 33-element list \texttt{missP} consists of the 29 elements of \texttt{missC} together with $\{3,4,6,7,9,10,12,13,15,18,19,21,22,25,146,245,1667\}$ minus $\{26,35,50,59,71,113,365,449,1157,1400,1619,1688,1724\}$; in full,
+\begin{align*}
+  \mathrm{missP} &= \{1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,17,18,19,\\
+                 &\qquad 20,21,22,23,24,25,29,47,74,83,146,245,344,1667,1784\},\\
+  \mathrm{missG} &= \mathrm{missP} \cup \{26,35,50,59,71,113,197,314,338,365,\\
+                 &\qquad 377,449,785,827,1157,1400,1427,1619,1688,1724,1982\}.
+\end{align*}
+Note that \texttt{Closed.recovery} certifies that $1667 \in \mathrm{missP}$ fails $P$ and $1982 \in \mathrm{missG}$ fails $G$ at $k=0$, yet both satisfy $G(16^{k+1} m)$ at every positive height.
+
+\section{Residue-Class Two-Square Gaps and Finite-Table Obstructions}
+
+Two-square gap constructions rely on the classical valuation constraint for primes $p \equiv 3 \pmod 4$. Module \texttt{Inert.lean} proves this from scratch in \texttt{Init}: if $p \equiv 3 \pmod 4$ divides $x^2+1$, strong descent on the least nonnegative residue modulo $p$ reaches a contradiction (\texttt{no\_minus\_one}); signed B\'ezout coefficients then imply that for any inert prime $p$ and any $x,y \in \mathbb{N}$, $p \mid (x^2+y^2)$ forces $p^2 \mid (x^2+y^2)$ (\texttt{inert\_square}).
+
+\subsection{Two-square gaps preserving \texorpdfstring{$G$}{G} across all 48 classes}
+
+For any modulus $M > 0$ and positive integer $f$, set $D = 4fM$. Since $D-1 \equiv 3 \pmod 4$, \texttt{inert\_factor} picks an inert prime $p \mid (D-1)$, which automatically satisfies $p \nmid 4f$. The polynomial map
+\[
+  T(x,y) = (D-1)^2 x + \bigl((D-1)^3 + 1\bigr) y
+\]
+satisfies $T(x,y) \ge x$, $T(x,y) \equiv x \pmod M$, and $T(x,y) \equiv y \pmod{p^2}$ (\texttt{Avoid.patch}). Starting from a base $G$-witness in any residue class modulo 48 (using $2016 + (r \bmod 48)$ for primitive classes, and $48, 64, 1472$ for classes $0, 16, 32$ in \texttt{AllPairs.seed}), we first map $(x,y) \mapsto 49x + 48^2 y$ toward $(1,6,10,2)$ to obtain $n \equiv 42 \pmod{49}$, excluding offset $f=0$. Then for each $1 \le f \le K$, with current modulus $M = 48d$ and $s = fM^2$, we invoke \texttt{patch} on $M^2$ and $f$. The integral identity
+\[
+  s(4s-3)^2 = 1 + (4s-1)^2(s-1)
+\]
+shows that $t = fM(4s-3)$ satisfies $t^2 \equiv f \pmod{p^2}$ without inverting $2$ (\texttt{Avoid.root}). Targeting $(0, 0, (1+2p)t, 0)$ yields $n' \equiv f + 4pf \pmod{p^2}$, so $p \mid (n'-f)$ and $p^2 \nmid (n'-f)$, ruling out $n'-f = a^2+b^2$ by \texttt{inert\_square}. Because $T$ is monotone and preserves $z,w \bmod 3$, the $G$-witness survives; multiplying $d$ by $p^2$ and shifting $w \mapsto w + 48di$ produces an infinite quadratic sequence of $G$-witnesses sharing the gap property.
+
+\begin{theorem}[Modulo-48 two-square gaps, \texttt{AllPairs.lean}]\label{thm:gap48}
+For all $r,K,H \in \mathbb{N}$, there exists $n \in \mathbb{N}$ such that $n > \max(K,H)$, $n \equiv r \pmod{48}$, $G(n)$ holds, and no integer $s \in [n-K, n]$ is a sum of two squares (\texttt{gap48}). Consequently, for every four-square decomposition $n = x^2+y^2+z^2+w^2$ (including Sun witnesses with $y=0$), every pair of squares satisfies $x^2+y^2 > K$ (\texttt{all\_pairs}, \texttt{sun\_weight}).
+\end{theorem}
+
+The quantifier order matters: one chooses $K$ first and then constructs $n$. Theorem~\ref{thm:gap48} asserts neither a lower bound proportional to $n$ nor a gap property for all sufficiently large $n$.
+
+\subsection{Finite-table obstruction}
+
+For any finite list $L$ of positive parameter pairs $(u,v)$, \texttt{Obstacle.lean} replaces the square-root target of Section~4.1 by the homogeneous scaling $((p+1)u, (p+1)v, 0, 0)$, giving
+\[
+  F((p+1)u, (p+1)v) = (p+1)^4 F(u,v) \equiv F(u,v) + 4p F(u,v) \pmod{p^2}.
+\]
+Applying this inductively blocks every pair in $L$ simultaneously while preserving the residue class and the $G$-witness (\texttt{shield}, \texttt{escape}). Taking $L = \{1,\dots,K\}^2$ and noting $F(u,v) \ge (uv)^2$, \texttt{Escape.unbounded\_weight} establishes the following boundary.
+
+\begin{theorem}[Finite-table obstruction, \texttt{Escape.lean}]\label{thm:escape}
+For every primitive residue $m$ ($16 \nmid m$) and every $K, H \in \mathbb{N}$, there exists $n > H$ such that $n \equiv m \pmod{48}$, $16 \nmid n$, $G(n)$ holds, and every positive-parameter decomposition $n = F(u,v)+z^2+w^2$ satisfies $F(u,v) > K$.
+\end{theorem}
+
+Theorem~\ref{thm:escape} shows that no fixed finite list of parameter pairs suffices to establish $P$ (hence $G$) across any primitive class modulo 48. It does not contradict asymptotic theorems that allow $(u,v)$ to grow with $n$.
+
+\section{Formal Verification, Cross-Checks, and Hygiene}
+
+Table~\ref{tab:modules} lists all 14 pure-\texttt{Init} Lean 4.36.0 modules in topological import order, totaling 189 explicit theorems (173 in the 12 core modules and 16 in \texttt{Obstacle.lean} and \texttt{Escape.lean}). Two modules raise Lean resource limits for \texttt{decide +kernel} bitmask reduction: \texttt{Closed.lean} sets \texttt{maxRecDepth 8192} and \texttt{maxHeartbeats 4000000}; \texttt{Masks.lean} sets \texttt{maxRecDepth 32768} and \texttt{maxHeartbeats 20000000}. The other 12 modules contain no \texttt{set\_option} directives. Every theorem depends only on a subset of $\{\texttt{Classical.choice}, \texttt{Quot.sound}, \texttt{propext}\}$.
+
+\begin{table}[ht]
+\centering
+\caption{Cold single-core Lean 4.36.0 compilation and \texttt{lake env leanchecker -v} replay timings (wall seconds) for all 14 pure-\texttt{Init} modules. Peak child RSS across the full suite was $1{,}129{,}912$~KiB ($1.078$~GiB).}
+\label{tab:modules}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{2.25in}rrr@{}}
+\toprule
+Module & Role & Theorems & Compile (s) & Replay (s) \\
+\midrule
+\texttt{Sun24} & Original predicate, 16-descent, seven classes & 23 & 66.57 & 11.74 \\
+\texttt{Primitive} & Quartic inversion, saturation, core stripping & 13 & 7.36 & 1.94 \\
+\texttt{Bridge} & Tail guard equivalence and height iff & 12 & 15.22 & 3.60 \\
+\texttt{Inert} & Inert prime descent and B\'ezout square divisibility & 7 & 3.04 & 4.68 \\
+\texttt{Bounds} & Exhaustive $n \le 4096$ negative bounds & 5 & 3.19 & 4.01 \\
+\texttt{Board} & Soundness of shifted tail bitsets & 7 & 3.48 & 2.73 \\
+\texttt{Closed} & 54 exceptions and $m \le 4096$ classification & 65 & 29.61 & 18.04 \\
+\texttt{Obstacle} & Homogeneous shielding of finite pair lists & 13 & 5.11 & 3.81 \\
+\texttt{Escape} & Unbounded least $P$-weight per primitive class & 3 & 1.81 & 1.47 \\
+\texttt{Avoid} & Square-root patch and gap progression & 16 & 4.74 & 2.54 \\
+\texttt{Windows} & Sparse shifted window soundness & 6 & 2.07 & 1.77 \\
+\texttt{Masks} & Kernel proofs \texttt{m0}--\texttt{m7} for $[0,2^{23})$ & 8 & 16.87 & 15.91 \\
+\texttt{Range} & \texttt{sun23}, \texttt{towers23}, \texttt{rigidity29} & 7 & 1.63 & 1.20 \\
+\texttt{AllPairs} & \texttt{gap48}, \texttt{all\_pairs}, \texttt{sun\_weight} & 4 & 2.37 & 1.14 \\
+\midrule
+Total (14) & Pure \texttt{Init}, zero \texttt{sorry}/\texttt{native\_decide} & 189 & 163.07 & 74.58 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The self-contained verifier \texttt{verify\_all.py} runs seven fail-closed gates in sequence using only Python 3 stdlib, \texttt{g++} (C++17), Lean 4.36.0, and \texttt{lake env leanchecker}:
+\begin{enumerate}
+  \item \textbf{Hygiene and DAG.} Checks 30 pure-source files ($134{,}239$ bytes total, largest file $27{,}479$ bytes), zero symlinks, zero binaries, zero email addresses, zero private IPv4 literals, zero absolute paths, zero forbidden Lean tokens (after stripping comments), approved \texttt{set\_option} lists only, and acyclic imports rooted at \texttt{Init}.
+  \item \textbf{Direct small enumeration.} Enumerates $(y,p,q,z,w)$ for all $0 \le n \le 4096$, confirms all $4{,}097$ values satisfy \eqref{eq:sun24}, matches \texttt{missP}/\texttt{missG}/\texttt{missB}/\texttt{missC} against \texttt{Closed.lean}, and checks all 29 witness rows in \texttt{data/exceptions\_29.json}.
+  \item \textbf{Absolute $2^{23}$ bitset.} Reconstructs the full $[0,2^{23})$ bitset with tail filtering applied to the sum $z^2+w^2$ across $1{,}720$ distinct positive chart weights $F(u,v) < 2^{23}$. Out of $7{,}864{,}320$ primitive cores, $7{,}864{,}266$ satisfy $G$ and $7{,}864{,}287$ satisfy $P$, leaving exactly \texttt{missG} uncovered ($0$ new exceptions past $4096$).
+  \item \textbf{Constructive CRT gap test.} Builds explicit $G$-witnesses across all 48 residue classes modulo 48 for offsets $0 \le f \le 12$ using the 13 distinct primes $7, 11, 23, 47, 19, 31, 43, 59, 71, 67, 79, 83, 107$, verifying $p_f \mid (n-f)$ and $p_f^2 \nmid (n-f)$ for every pair.
+  \item \textbf{Dual C++17 enumerators.} Compiles \texttt{checks/factors.cpp} (ordered factor pairs of $y$) and \texttt{checks/roots.cpp} (signed roots $p,q$) with \texttt{-Wall -Wextra -Werror -O1}. Both produce identical $65{,}537$-byte flag arrays through $65{,}536$ with prefix-tree node counts $[1, 7, 165, 23243, 2811689]$ and depth $4$, matching Python $(P,G)$ at $n$ and $(B,C)$ at $16n$ for all $4{,}097$ inputs $0 \le n \le 4096$.
+  \item \textbf{Cold Lean compile, contract, and replay.} Appends missing \texttt{\#print axioms} checks to exact byte-prefix copies in a fresh temporary directory, compiles all 14 modules with \texttt{lean -R lean -j1 -DElab.async=false}, checks zero warnings and 100\% axiom coverage for all 189 explicit theorems, compiles the consumer-side restatement \texttt{checks/Contract.lean}, and replays every module via \texttt{lake env leanchecker -v}.
+  \item \textbf{Eight built-in negative controls.} Verifies exact rejection messages on four data mutations (omit $1784$, alter tail of $1724$, erase positive-$y$ status of $1724$, shift CRT endpoint by $48$) and four false Lean statements (\texttt{FailP}, \texttt{FailG}, \texttt{FailGuard}, \texttt{FailWindow}), each failing with a single \texttt{decide proved false} error and matching needle.
+\end{enumerate}
+
+A full single-core cold run (\texttt{env -i}, \texttt{OMP\_\allowbreak NUM\_\allowbreak THREADS=1}, \texttt{LEAN\_\allowbreak NUM\_\allowbreak THREADS} unset, \texttt{nice -n 10}, \texttt{taskset -c 0}) completed in $247.32$~s with peak child RSS $1{,}129{,}912$~KiB. Four additional out-of-band disk tamper tests on unpacked copies of the release archive all failed as expected: removing $1784$ from \texttt{data/exceptions\_29.json}, appending \texttt{sorry} to \texttt{lean/Sun24.lean}, flipping flag $100$ in \texttt{checks/factors.cpp}, and injecting an email address into \texttt{README.md}.
+
+\section{Limitations and Open Status}
+
+\begin{itemize}
+  \item The universal Sun 24-conjecture ($\forall n \in \mathbb{N},\,\mathrm{Has}(n)$) remains open in this formalization; Lean proves only $0 \le n \le 2^{23}$ and all-height classification for primitive cores $m \le 2^{23}$.
+  \item Theorem~\ref{thm:gap48} yields arbitrarily large $G$-inputs with a length-$(K+1)$ two-square gap in each residue class modulo 48. It does not claim a uniform gap for all sufficiently large $n$ or a gap growth rate in terms of $n$.
+  \item Theorem~\ref{thm:escape} excludes fixed finite tables of parameter pairs $(u,v)$. It does not exclude proofs whose parameter pairs grow unboundedly with $n$.
+  \item Our formalization evaluates neither the sieve estimates nor the Poisson summation arguments in \cite{he2026}. By Theorem~\ref{thm:descent}(2), any complete proof for all sufficiently large $n$ automatically removes the finite bound $2^{23}$.
+\end{itemize}
+
+\begingroup\small
+\begin{thebibliography}{14}
+
+\bibitem{sun2017}
+Zhi-Wei Sun,
+\emph{Refining Lagrange's four-square theorem},
+J.\ Number Theory \textbf{175} (2017), 167--190,
+doi:\href{https://doi.org/10.1016/j.jnt.2016.11.008}{10.1016/j.jnt.2016.11.008},
+arXiv:\href{https://arxiv.org/abs/1604.06723}{1604.06723}.
+
+\bibitem{sun2019}
+Zhi-Wei Sun,
+\emph{Restricted sums of four squares},
+Int.\ J.\ Number Theory \textbf{15} (2019), no.~9, 1863--1893,
+doi:\href{https://doi.org/10.1142/S1793042119501045}{10.1142/S1793042119501045},
+arXiv:\href{https://arxiv.org/abs/1701.05868}{1701.05868}.
+
+\bibitem{oeis281976}
+Zhi-Wei Sun,
+\emph{Sequence A281976: Number of ways to write $n$ as $x^2+y^2+z^2+w^2$ with $x,y,z,w$ nonnegative integers and $z \le w$ such that both $x$ and $x+24y$ are squares},
+The On-Line Encyclopedia of Integer Sequences, 2017,
+\url{https://oeis.org/A281976}.
+
+\bibitem{machiavelo2021a}
+Ant\'onio Machiavelo and Nikolaos Tsopanidis,
+\emph{Zhi-Wei Sun's 1-3-5 conjecture and variations},
+J.\ Number Theory \textbf{222} (2021), 1--20,
+doi:\href{https://doi.org/10.1016/j.jnt.2020.10.001}{10.1016/j.jnt.2020.10.001}.
+
+\bibitem{machiavelo2021b}
+Ant\'onio Machiavelo, Rog\'erio Reis, and Nikolaos Tsopanidis,
+\emph{Report on Zhi-Wei Sun's ``1-3-5 conjecture'' and some of its refinements},
+J.\ Number Theory \textbf{222} (2021), 21--29,
+doi:\href{https://doi.org/10.1016/j.jnt.2021.01.001}{10.1016/j.jnt.2021.01.001},
+arXiv:\href{https://arxiv.org/abs/2005.13526}{2005.13526}.
+
+\bibitem{wushe2025}
+Hai-Liang Wu and Yue-Feng She,
+\emph{On restricted sums of four squares and Zhi-Wei Sun's $x+24y$ conjecture},
+arXiv:\href{https://arxiv.org/abs/2511.23223}{2511.23223v2} (2025).
+
+\bibitem{he2026}
+Bo He,
+\emph{The Strong 24-Conjecture},
+arXiv:\href{https://arxiv.org/abs/2609.13338}{2609.13338v1} (2026).
+
+\bibitem{richards1982}
+Ian Richards,
+\emph{On the gaps between numbers which are sums of two squares},
+Adv.\ Math.\ \textbf{46} (1982), no.~1, 1--2,
+doi:\href{https://doi.org/10.1016/0001-8708(82)90051-2}{10.1016/0001-8708(82)90051-2}.
+
+\bibitem{dietmann2023}
+Rainer Dietmann, Christian Elsholtz, Alexander Kalmynin, Sergei Konyagin, and James Maynard,
+\emph{Longer gaps between values of binary quadratic forms},
+Int.\ Math.\ Res.\ Not.\ IMRN \textbf{2023}, no.~12, 10313--10349,
+doi:\href{https://doi.org/10.1093/imrn/rnac130}{10.1093/imrn/rnac130}.
+
+\bibitem{iwaniec1976}
+Henryk Iwaniec,
+\emph{The half dimensional sieve},
+Acta Arith.\ \textbf{29} (1976), no.~1, 69--95,
+doi:\href{https://doi.org/10.4064/aa-29-1-69-95}{10.4064/aa-29-1-69-95}.
+
+\bibitem{friedlander2010}
+John Friedlander and Henryk Iwaniec,
+\emph{Opera de Cribro},
+AMS Colloquium Publications, Vol.~57, American Mathematical Society, Providence, RI, 2010,
+doi:\href{https://doi.org/10.1090/coll/057}{10.1090/coll/057}.
+
+\bibitem{grosswald1985}
+Emil Grosswald,
+\emph{Representations of Integers as Sums of Squares},
+Springer, New York, 1985,
+doi:\href{https://doi.org/10.1007/978-1-4613-8566-0}{10.1007/978-1-4613-8566-0}.
+
+\bibitem{hardywright2008}
+G.~H.~Hardy and E.~M.~Wright,
+\emph{An Introduction to the Theory of Numbers},
+6th ed., Oxford University Press, Oxford, 2008,
+doi:\href{https://doi.org/10.1093/oso/9780199219858.001.0001}{10.1093/oso/9780199219858.001.0001}.
+
+\bibitem{demoura2021}
+Leonardo de Moura and Sebastian Ullrich,
+\emph{The Lean 4 Theorem Prover and Programming Language},
+in \emph{Automated Deduction -- CADE 28},
+Lecture Notes in Computer Science, Vol.~12699, Springer, 2021, pp.~625--635,
+doi:\href{https://doi.org/10.1007/978-3-030-79876-5_37}{10.1007/978-3-030-79876-5\_37}.
+
+\end{thebibliography}
+\endgroup
+
+\end{document}

@@ -1,0 +1,60 @@
+name = "Sun24Verification"
+version = "1.0.0"
+defaultTargets = ["Range", "AllPairs", "Escape"]
+leanOptions = [{ name = "Elab.async", value = false }]
+
+[[lean_lib]]
+name = "Sun24"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "Primitive"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "Bridge"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "Inert"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "Bounds"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "Board"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "Closed"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "Obstacle"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "Escape"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "Avoid"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "Windows"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "Masks"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "Range"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "AllPairs"
+srcDir = "lean"

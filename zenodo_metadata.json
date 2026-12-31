@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "title": "PPL 021 (Sun 24-Conjecture): Pure-Init Lean 4.36.0 Verification up to 2^23 and All-Height Kernel Classification",
+    "title": "Pure-Init Lean 4.36.0 Verification up to 2^23, All-Height Kernel Classification, and Obstruction Theorems for Sun's 24-Conjecture",
     "upload_type": "software",
     "publication_date": "2026-12-31",
     "creators": [
@@ -9,15 +9,16 @@
         "affiliation": "Independent Researcher"
       }
     ],
-    "description": "Pure-Init Lean 4.36.0 verification (`r04_codex`, 12 modules, 173 explicit theorems, single-core `leanchecker -v`, 0 `sorry`/0 `native_decide`) for Zhi-Wei Sun's 24-conjecture (PPL 021): - Machine-checks the original conjecture for all **`0 <= n <= 2^23 (8,388,608)`**. - Extends primitive kernel classification from 4,096 to `2^23` at arbitrary height `k >= 1` (`n = 16^k * m`, `16 nmid m`): **7 `P`-exceptional** and **29 `G`-exceptional** kernels (7 subset of 29), all with valid original-conjecture witnesses. Limitations: The global universal Sun 24-conjecture remains OPEN; results cover the stated bounded verification range and kernel exceptions only.",
+    "description": "Pure-Init Lean 4.36.0 verification (14 modules, 189 explicit theorems, single-core leanchecker -v replay, 0 sorry, 0 native_decide) for Zhi-Wei Sun's 24-conjecture (PPL-021). Proves the conjecture for all 0 <= n <= 2^23 (8,388,608), classifies all 7,864,320 primitive cores up to 2^23 at arbitrary tower height n = 16^k * m (33 P and 54 G exceptions at k = 0; 7 P and 29 G exceptions at every k >= 1), formalizes residue-class modulo-48 two-square gap families preserving G, and formalizes finite-table obstruction proofs. Includes independent Python checks, dual C++17 enumerators through 65,536, a 48 x 13 CRT witness construction, explicit witnesses for all 29 persistent cores, and 8 built-in negative controls. Scope: the universal Sun 24-conjecture remains open; gap theorems assert existence of arbitrarily large n per class rather than all sufficiently large n.",
     "access_right": "open",
     "license": "mit-license",
     "keywords": [
       "Sun 24-conjecture",
-      "number theory",
+      "Lagrange four-square theorem",
       "quadratic forms",
       "Lean 4",
-      "PPL 021"
+      "formal verification",
+      "PPL-021"
     ],
     "version": "1.0.0",
     "related_identifiers": [
