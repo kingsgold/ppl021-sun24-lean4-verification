@@ -1,0 +1,29 @@
+name = "SunSprint"
+version = "0.1.0"
+defaultTargets = ["Range", "AllPairs"]
+leanOptions = [{ name = "Elab.async", value = false }]
+
+[[lean_lib]]
+name = "Sun24"
+[[lean_lib]]
+name = "Primitive"
+[[lean_lib]]
+name = "Bridge"
+[[lean_lib]]
+name = "Bounds"
+[[lean_lib]]
+name = "Board"
+[[lean_lib]]
+name = "Closed"
+[[lean_lib]]
+name = "Inert"
+[[lean_lib]]
+name = "Avoid"
+[[lean_lib]]
+name = "Windows"
+[[lean_lib]]
+name = "Masks"
+[[lean_lib]]
+name = "Range"
+[[lean_lib]]
+name = "AllPairs"
